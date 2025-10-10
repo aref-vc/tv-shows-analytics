@@ -163,10 +163,11 @@ function App() {
     const decadeGenreData: Record<number, Record<string, number>> = {}
     data.forEach(show => {
       if (show.decade) {
-        if (!decadeGenreData[show.decade]) decadeGenreData[show.decade] = {}
+        const decade = show.decade
+        if (!decadeGenreData[decade]) decadeGenreData[decade] = {}
         show.genres.forEach(genreId => {
           const genreName = GENRE_MAP[genreId] || `Genre ${genreId}`
-          decadeGenreData[show.decade][genreName] = (decadeGenreData[show.decade][genreName] || 0) + 1
+          decadeGenreData[decade][genreName] = (decadeGenreData[decade][genreName] || 0) + 1
         })
       }
     })
