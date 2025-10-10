@@ -1,17 +1,71 @@
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/icon?family=Material+Icons');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  /* Bauhaus Bold - Iconic Bauhaus movement colors */
+  --font-family: 'JetBrains Mono', monospace;
+
+  /* Backgrounds */
+  --bg-main: #F9F3DB;
+  --bg-main-rgb: 249, 243, 219;
+  --bg-white: #FBF8ED;
+  --bg-white-rgb: 251, 248, 237;
+  --bg-accent: #F5F0DE;
+  --bg-accent-rgb: 245, 240, 222;
+
+  /* Text Colors */
+  --text-primary: #1A1A1A;
+  --text-primary-rgb: 26, 26, 26;
+  --text-secondary: #3D3D3D;
+  --text-secondary-rgb: 61, 61, 61;
+  --text-light: #757575;
+  --text-light-rgb: 117, 117, 117;
+
+  /* UI Colors */
+  --accent: #C33D2D;
+  --accent-rgb: 195, 61, 45;
+  --yellow: #F1C44F;
+  --yellow-rgb: 241, 196, 79;
+  --blue: #2C6189;
+  --blue-rgb: 44, 97, 137;
+  --green: #165830;
+  --green-rgb: 22, 88, 48;
+
+  /* Borders */
+  --border: #E8E0C8;
+  --border-rgb: 232, 224, 200;
+  --border-light: #F2EDD9;
+  --border-light-rgb: 242, 237, 217;
+}
+
 body {
   margin: 0;
   padding: 0;
-  font-family: Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;
+  font-family: var(--font-family);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  background-color: #0F172A;
-  color: #F1F5F9;
+  background-color: var(--bg-main);
+  color: var(--text-primary);
 }
 
 * {
   box-sizing: border-box;
+}
+
+.material-icons {
+  font-family: 'Material Icons';
+  font-weight: normal;
+  font-style: normal;
+  font-size: 24px;
+  display: inline-block;
+  line-height: 1;
+  text-transform: none;
+  letter-spacing: normal;
+  word-wrap: normal;
+  white-space: nowrap;
+  direction: ltr;
 }
