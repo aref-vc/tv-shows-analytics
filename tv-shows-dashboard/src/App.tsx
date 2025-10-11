@@ -73,7 +73,7 @@ const COLOR_SEQUENCE = [
 
 const PLOTLY_THEME = {
   paper_bgcolor: 'rgba(0,0,0,0)',
-  plot_bgcolor: COLORS.bgWhite,
+  plot_bgcolor: 'rgba(0,0,0,0)',
   font: {
     color: COLORS.textPrimary,
     family: 'JetBrains Mono, monospace',
@@ -84,13 +84,15 @@ const PLOTLY_THEME = {
     gridcolor: COLORS.borderLight,
     linecolor: COLORS.border,
     tickfont: { size: 10 },
-    zerolinecolor: COLORS.border
+    zerolinecolor: COLORS.border,
+    showgrid: false
   },
   yaxis: {
     gridcolor: COLORS.borderLight,
     linecolor: COLORS.border,
     tickfont: { size: 10 },
-    zerolinecolor: COLORS.border
+    zerolinecolor: COLORS.border,
+    showgrid: false
   }
 }
 
@@ -296,7 +298,7 @@ function App() {
 
         {/* Section 1: Overview - 2x2 Grid */}
         <SectionHeader title="OVERVIEW" icon="dashboard" />
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-8">
+        <div className="grid grid-cols-2 gap-4 mb-8">
           <ChartCard title="TOP 10 MOST POPULAR SHOWS">
             <Plot
               data={[{
@@ -404,7 +406,7 @@ function App() {
 
         {/* Section 2: Geographic Distribution - 2x2 Grid */}
         <SectionHeader title="GEOGRAPHIC DISTRIBUTION" icon="language" />
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-8">
+        <div className="grid grid-cols-2 gap-4 mb-8">
           <ChartCard title="TOP 15 COUNTRIES">
             <Plot
               data={[{
@@ -513,7 +515,7 @@ function App() {
 
         {/* Section 3: Time Analysis - 2x2 Grid */}
         <SectionHeader title="TIME ANALYSIS" icon="timeline" />
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-8">
+        <div className="grid grid-cols-2 gap-4 mb-8">
           <ChartCard title="SHOWS PER YEAR (1990-2025)">
             <Plot
               data={[{
@@ -625,7 +627,7 @@ function App() {
 
         {/* Section 4: Advanced Analytics - 2x2 Grid */}
         <SectionHeader title="ADVANCED ANALYTICS" icon="analytics" />
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-8">
+        <div className="grid grid-cols-2 gap-4 mb-8">
           <ChartCard title="POPULARITY VS RATING CORRELATION">
             <Plot
               data={[{
@@ -637,7 +639,7 @@ function App() {
                   size: 3,
                   color: analytics.popularityRatingData.map(d => d.rating),
                   colorscale: [[0, COLORS.accent], [0.5, COLORS.yellow], [1, COLORS.green]],
-                  opacity: 0.6,
+                  opacity: 1,
                   colorbar: { title: { text: 'RATING', font: { size: 10 } }, titleside: 'right', len: 0.5 }
                 },
                 hovertemplate: 'Rating: %{x:.1f}<br>Log Popularity: %{y:.2f}<br><extra></extra>'
@@ -665,7 +667,7 @@ function App() {
                 marker: {
                   size: analytics.genrePerformance.map(g => Math.sqrt(g.count) * 3),
                   color: analytics.genrePerformance.map((_, i) => COLOR_SEQUENCE[i % COLOR_SEQUENCE.length]),
-                  opacity: 0.7
+                  opacity: 1
                 },
                 text: analytics.genrePerformance.map(g => g.genre.toUpperCase()),
                 textposition: 'middle center',
@@ -724,7 +726,7 @@ function App() {
                   size: 2,
                   color: data.map(show => show.vote_count),
                   colorscale: [[0, COLORS.bgAccent], [0.5, COLORS.yellow], [1, COLORS.accent]],
-                  opacity: 0.4,
+                  opacity: 0.8,
                   colorbar: { title: { text: 'VOTES', font: { size: 10 } }, titleside: 'right', len: 0.5 }
                 },
                 hovertemplate: 'Votes: %{x}<br>Rating: %{y:.1f}<br><extra></extra>'
@@ -745,7 +747,7 @@ function App() {
 
         {/* Section 5: Genre Deep Dive - 2x2 Grid */}
         <SectionHeader title="GENRE DEEP DIVE" icon="category" />
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-8">
+        <div className="grid grid-cols-2 gap-4 mb-8">
           <ChartCard title="GENRE CO-OCCURRENCE NETWORK">
             <Plot
               data={[{
@@ -798,7 +800,7 @@ function App() {
                 meanline: { visible: true },
                 fillcolor: COLOR_SEQUENCE[i],
                 line: { width: 0 },
-                opacity: 0.6,
+                opacity: 1,
                 hovertemplate: '%{fullData.name}<br>Rating: %{y:.2f}<br><extra></extra>'
               }))}
               layout={{
