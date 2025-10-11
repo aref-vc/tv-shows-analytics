@@ -459,18 +459,14 @@ function App() {
 
           <ChartCard title="RATING BY COUNTRY (TOP 10)">
             <Plot
-              data={[{
+              data={analytics.topCountries.slice(0, 10).map(([country], i) => ({
                 type: 'box',
-                y: analytics.topCountries.slice(0, 10).map(([country]) => country),
-                x: analytics.topCountries.slice(0, 10).map(([country]) =>
-                  data.filter(show => show.countries.includes(country)).map(show => show.vote_average)
-                ).flat(),
-                orientation: 'h',
-                marker: { color: COLORS.green },
+                name: country,
+                x: data.filter(show => show.countries.includes(country)).map(show => show.vote_average),
+                marker: { color: COLOR_SEQUENCE[i % COLOR_SEQUENCE.length] },
                 line: { width: 0 },
-                fillcolor: COLORS.bgAccent,
-                hovertemplate: '%{y}<br>Rating: %{x}<br><extra></extra>'
-              }]}
+                hovertemplate: '%{x}<br><extra></extra>'
+              }))}
               layout={{
                 ...PLOTLY_THEME,
                 margin: { l: 60, r: 20, t: 20, b: 40 },
@@ -758,7 +754,9 @@ function App() {
                   thickness: 20
                 },
                 link: (() => {
-                  const links: { source: number, target: number, value: number }[] = []
+                  const sources: number[] = []
+                  const targets: number[] = []
+                  const values: number[] = []
                   const genres = analytics.topGenres.slice(0, 8).map(([genre]) => genre)
 
                   genres.forEach((genre1, i) => {
@@ -770,18 +768,20 @@ function App() {
                           return hasGenre1 && hasGenre2
                         }).length
                         if (count > 50) {
-                          links.push({ source: i, target: j, value: count })
+                          sources.push(i)
+                          targets.push(j)
+                          values.push(count)
                         }
                       }
                     })
                   })
-                  return links
+                  return { source: sources, target: targets, value: values }
                 })()
               }]}
               layout={{
                 ...PLOTLY_THEME,
                 margin: { l: 20, r: 20, t: 20, b: 20 },
-                height: 350
+                height: 380
               }}
               config={{ responsive: true, displayModeBar: false }}
               className="w-full"
