@@ -274,8 +274,8 @@ function App() {
   return (
     <div className="min-h-screen bg-bg-main font-mono">
       {/* Header */}
-      <header className="bg-bg-white border-b-4 border-border px-6 py-6">
-        <div className="max-w-[1920px] mx-auto">
+      <header className="bg-bg-white border-b-4 border-border px-12 py-6">
+        <div className="max-w-full">
           <h1 className="text-3xl font-bold text-text-primary flex items-center gap-3">
             <span className="material-icons text-accent" style={{fontSize: '36px'}}>tv</span>
             TV SHOWS ANALYTICS DASHBOARD
@@ -287,9 +287,9 @@ function App() {
       </header>
 
       {/* Main Content */}
-      <main className="max-w-[1920px] mx-auto p-6">
+      <main className="max-w-full px-12 py-6">
         {/* KPI Cards */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
           <KPICard title="TOTAL SHOWS" value={analytics.totalShows.toLocaleString()} icon="movie" color="accent" />
           <KPICard title="AVG RATING" value={analytics.avgRating} icon="star" color="yellow" />
           <KPICard title="COUNTRIES" value={analytics.uniqueCountries} icon="public" color="blue" />
@@ -298,7 +298,7 @@ function App() {
 
         {/* Section 1: Overview - 2x2 Grid */}
         <SectionHeader title="OVERVIEW" icon="dashboard" />
-        <div className="grid grid-cols-2 gap-4 mb-8">
+        <div className="grid grid-cols-2 gap-6 mb-8">
           <ChartCard title="TOP 10 MOST POPULAR SHOWS">
             <Plot
               data={[{
@@ -315,7 +315,7 @@ function App() {
               layout={{
                 ...PLOTLY_THEME,
                 margin: { l: 200, r: 20, t: 20, b: 40 },
-                height: 350,
+                height: 380,
                 xaxis: { ...PLOTLY_THEME.xaxis, title: { text: 'POPULARITY SCORE', font: { size: 10 } } },
                 yaxis: { ...PLOTLY_THEME.yaxis, tickfont: { size: 8 } },
                 showlegend: false
@@ -343,7 +343,7 @@ function App() {
               layout={{
                 ...PLOTLY_THEME,
                 margin: { l: 50, r: 20, t: 20, b: 60 },
-                height: 350,
+                height: 380,
                 xaxis: { ...PLOTLY_THEME.xaxis, title: { text: 'RATING RANGE', font: { size: 10 } } },
                 yaxis: { ...PLOTLY_THEME.yaxis, title: { text: 'NUMBER OF SHOWS', font: { size: 10 } } },
                 showlegend: false
@@ -368,7 +368,7 @@ function App() {
               layout={{
                 ...PLOTLY_THEME,
                 margin: { l: 50, r: 20, t: 20, b: 100 },
-                height: 350,
+                height: 380,
                 xaxis: { ...PLOTLY_THEME.xaxis, title: { text: 'GENRE', font: { size: 10 } }, tickangle: -45 },
                 yaxis: { ...PLOTLY_THEME.yaxis, title: { text: 'NUMBER OF SHOWS', font: { size: 10 } } },
                 showlegend: false
@@ -395,7 +395,7 @@ function App() {
               layout={{
                 ...PLOTLY_THEME,
                 margin: { l: 0, r: 0, t: 0, b: 0 },
-                height: 350,
+                height: 380,
                 showlegend: false
               }}
               config={{ responsive: true, displayModeBar: false }}
@@ -406,7 +406,7 @@ function App() {
 
         {/* Section 2: Geographic Distribution - 2x2 Grid */}
         <SectionHeader title="GEOGRAPHIC DISTRIBUTION" icon="language" />
-        <div className="grid grid-cols-2 gap-4 mb-8">
+        <div className="grid grid-cols-2 gap-6 mb-8">
           <ChartCard title="TOP 15 COUNTRIES">
             <Plot
               data={[{
@@ -423,7 +423,7 @@ function App() {
               layout={{
                 ...PLOTLY_THEME,
                 margin: { l: 60, r: 20, t: 20, b: 40 },
-                height: 350,
+                height: 380,
                 xaxis: { ...PLOTLY_THEME.xaxis, title: { text: 'NUMBER OF SHOWS', font: { size: 10 } } },
                 yaxis: { ...PLOTLY_THEME.yaxis, tickfont: { size: 9 } },
                 showlegend: false
@@ -474,7 +474,7 @@ function App() {
               layout={{
                 ...PLOTLY_THEME,
                 margin: { l: 60, r: 20, t: 20, b: 40 },
-                height: 350,
+                height: 380,
                 xaxis: { ...PLOTLY_THEME.xaxis, title: { text: 'RATING', font: { size: 10 } }, range: [0, 10] },
                 yaxis: { ...PLOTLY_THEME.yaxis, tickfont: { size: 9 } },
                 showlegend: false
@@ -503,7 +503,7 @@ function App() {
               layout={{
                 ...PLOTLY_THEME,
                 margin: { l: 60, r: 20, t: 20, b: 40 },
-                height: 350,
+                height: 380,
                 xaxis: { ...PLOTLY_THEME.xaxis, tickfont: { size: 9 } },
                 yaxis: { ...PLOTLY_THEME.yaxis, tickfont: { size: 9 } }
               }}
@@ -515,7 +515,7 @@ function App() {
 
         {/* Section 3: Time Analysis - 2x2 Grid */}
         <SectionHeader title="TIME ANALYSIS" icon="timeline" />
-        <div className="grid grid-cols-2 gap-4 mb-8">
+        <div className="grid grid-cols-2 gap-6 mb-8">
           <ChartCard title="SHOWS PER YEAR (1990-2025)">
             <Plot
               data={[{
@@ -531,7 +531,7 @@ function App() {
               layout={{
                 ...PLOTLY_THEME,
                 margin: { l: 50, r: 20, t: 20, b: 40 },
-                height: 350,
+                height: 380,
                 xaxis: { ...PLOTLY_THEME.xaxis, title: { text: 'YEAR', font: { size: 10 } } },
                 yaxis: { ...PLOTLY_THEME.yaxis, title: { text: 'NUMBER OF SHOWS', font: { size: 10 } } },
                 showlegend: false
@@ -555,7 +555,7 @@ function App() {
               layout={{
                 ...PLOTLY_THEME,
                 margin: { l: 50, r: 20, t: 20, b: 40 },
-                height: 350,
+                height: 380,
                 xaxis: { ...PLOTLY_THEME.xaxis, title: { text: 'YEAR', font: { size: 10 } } },
                 yaxis: { ...PLOTLY_THEME.yaxis, title: { text: 'AVERAGE RATING', font: { size: 10 } }, range: [5, 9] },
                 showlegend: false
@@ -582,7 +582,7 @@ function App() {
               layout={{
                 ...PLOTLY_THEME,
                 margin: { l: 50, r: 20, t: 20, b: 40 },
-                height: 350,
+                height: 380,
                 xaxis: { ...PLOTLY_THEME.xaxis, title: { text: 'DECADE', font: { size: 10 } } },
                 yaxis: { ...PLOTLY_THEME.yaxis, title: { text: 'NUMBER OF SHOWS', font: { size: 10 } } },
                 showlegend: true,
@@ -611,7 +611,7 @@ function App() {
               layout={{
                 ...PLOTLY_THEME,
                 margin: { l: 0, r: 0, t: 0, b: 0 },
-                height: 350,
+                height: 380,
                 showlegend: false,
                 annotations: [{
                   text: 'RATING<br>TIERS',
@@ -627,7 +627,7 @@ function App() {
 
         {/* Section 4: Advanced Analytics - 2x2 Grid */}
         <SectionHeader title="ADVANCED ANALYTICS" icon="analytics" />
-        <div className="grid grid-cols-2 gap-4 mb-8">
+        <div className="grid grid-cols-2 gap-6 mb-8">
           <ChartCard title="POPULARITY VS RATING CORRELATION">
             <Plot
               data={[{
@@ -647,7 +647,7 @@ function App() {
               layout={{
                 ...PLOTLY_THEME,
                 margin: { l: 50, r: 60, t: 20, b: 40 },
-                height: 350,
+                height: 380,
                 xaxis: { ...PLOTLY_THEME.xaxis, title: { text: 'RATING', font: { size: 10 } } },
                 yaxis: { ...PLOTLY_THEME.yaxis, title: { text: 'LOG POPULARITY', font: { size: 10 } } },
                 showlegend: false
@@ -677,7 +677,7 @@ function App() {
               layout={{
                 ...PLOTLY_THEME,
                 margin: { l: 50, r: 20, t: 20, b: 40 },
-                height: 350,
+                height: 380,
                 xaxis: { ...PLOTLY_THEME.xaxis, title: { text: 'AVERAGE RATING', font: { size: 10 } } },
                 yaxis: { ...PLOTLY_THEME.yaxis, title: { text: 'AVERAGE POPULARITY', font: { size: 10 } } },
                 showlegend: false
@@ -705,7 +705,7 @@ function App() {
               layout={{
                 ...PLOTLY_THEME,
                 margin: { l: 50, r: 20, t: 20, b: 40 },
-                height: 350,
+                height: 380,
                 xaxis: { ...PLOTLY_THEME.xaxis, title: { text: 'VOTE COUNT RANGE', font: { size: 10 } } },
                 yaxis: { ...PLOTLY_THEME.yaxis, title: { text: 'NUMBER OF SHOWS', font: { size: 10 } } },
                 showlegend: false
@@ -734,7 +734,7 @@ function App() {
               layout={{
                 ...PLOTLY_THEME,
                 margin: { l: 50, r: 60, t: 20, b: 40 },
-                height: 350,
+                height: 380,
                 xaxis: { ...PLOTLY_THEME.xaxis, title: { text: 'VOTE COUNT (LOG SCALE)', font: { size: 10 } }, type: 'log' },
                 yaxis: { ...PLOTLY_THEME.yaxis, title: { text: 'RATING', font: { size: 10 } } },
                 showlegend: false
@@ -747,7 +747,7 @@ function App() {
 
         {/* Section 5: Genre Deep Dive - 2x2 Grid */}
         <SectionHeader title="GENRE DEEP DIVE" icon="category" />
-        <div className="grid grid-cols-2 gap-4 mb-8">
+        <div className="grid grid-cols-2 gap-6 mb-8">
           <ChartCard title="GENRE CO-OCCURRENCE NETWORK">
             <Plot
               data={[{
@@ -806,7 +806,7 @@ function App() {
               layout={{
                 ...PLOTLY_THEME,
                 margin: { l: 50, r: 20, t: 20, b: 60 },
-                height: 350,
+                height: 380,
                 xaxis: { ...PLOTLY_THEME.xaxis, tickfont: { size: 9 } },
                 yaxis: { ...PLOTLY_THEME.yaxis, title: { text: 'RATING', font: { size: 10 } } },
                 showlegend: false
@@ -834,7 +834,7 @@ function App() {
               layout={{
                 ...PLOTLY_THEME,
                 margin: { l: 100, r: 20, t: 20, b: 40 },
-                height: 350,
+                height: 380,
                 xaxis: { ...PLOTLY_THEME.xaxis, tickfont: { size: 9 } },
                 yaxis: { ...PLOTLY_THEME.yaxis, tickfont: { size: 9 } }
               }}
@@ -863,7 +863,7 @@ function App() {
               layout={{
                 ...PLOTLY_THEME,
                 margin: { l: 50, r: 20, t: 20, b: 40 },
-                height: 350,
+                height: 380,
                 xaxis: { ...PLOTLY_THEME.xaxis, title: { text: 'YEAR', font: { size: 10 } } },
                 yaxis: { ...PLOTLY_THEME.yaxis, title: { text: 'NUMBER OF SHOWS', font: { size: 10 } } },
                 showlegend: true,
@@ -877,7 +877,7 @@ function App() {
 
         {/* Section 6: Final Insights - Full Width */}
         <SectionHeader title="COMPREHENSIVE VIEW" icon="insights" />
-        <div className="grid grid-cols-1 gap-4">
+        <div className="grid grid-cols-1 gap-6">
           <ChartCard title="MULTI-DIMENSIONAL ANALYSIS">
             <Plot
               data={[{
@@ -898,7 +898,7 @@ function App() {
               layout={{
                 ...PLOTLY_THEME,
                 margin: { l: 0, r: 0, t: 0, b: 0 },
-                height: 400,
+                height: 420,
                 scene: {
                   xaxis: { title: 'RATING', titlefont: { size: 10 } },
                   yaxis: { title: 'LOG POPULARITY', titlefont: { size: 10 } },
