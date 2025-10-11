@@ -43,21 +43,54 @@ const GENRE_MAP: Record<number, string> = {
   36: 'History'
 }
 
+// Bauhaus color palette
+const COLORS = {
+  accent: '#C33D2D',
+  yellow: '#F1C44F',
+  blue: '#2C6189',
+  green: '#165830',
+  bgMain: '#F9F3DB',
+  bgWhite: '#FBF8ED',
+  bgAccent: '#F5F0DE',
+  textPrimary: '#1A1A1A',
+  textSecondary: '#3D3D3D',
+  textLight: '#757575',
+  border: '#E8E0C8',
+  borderLight: '#F2EDD9'
+}
+
+// Create color sequences for charts
+const COLOR_SEQUENCE = [
+  COLORS.accent,
+  COLORS.blue,
+  COLORS.yellow,
+  COLORS.green,
+  '#E88B7C',  // Light red
+  '#5A8AAF',  // Light blue
+  '#F4D584',  // Light yellow
+  '#4A7C59',  // Light green
+]
+
 const PLOTLY_THEME = {
   paper_bgcolor: 'rgba(0,0,0,0)',
-  plot_bgcolor: '#FBF8ED',
+  plot_bgcolor: COLORS.bgWhite,
   font: {
-    color: '#1A1A1A',
+    color: COLORS.textPrimary,
     family: 'JetBrains Mono, monospace',
-    size: 11
+    size: 12
   },
+  colorway: COLOR_SEQUENCE,
   xaxis: {
-    gridcolor: '#E8E0C8',
-    zerolinecolor: '#E8E0C8'
+    gridcolor: COLORS.borderLight,
+    linecolor: COLORS.border,
+    tickfont: { size: 10 },
+    zerolinecolor: COLORS.border
   },
   yaxis: {
-    gridcolor: '#E8E0C8',
-    zerolinecolor: '#E8E0C8'
+    gridcolor: COLORS.borderLight,
+    linecolor: COLORS.border,
+    tickfont: { size: 10 },
+    zerolinecolor: COLORS.border
   }
 }
 
@@ -127,19 +160,42 @@ function App() {
     const topCountries = Object.entries(countryCounts).sort((a, b) => b[1] - a[1]).slice(0, 15)
 
     // Year-based time series
-    const yearCounts: Record<number, number> = {}
-    const yearRatings: Record<number, number[]> = {}
+    const yearCounts: Record<number, { count: number, avgRating: number, ratings: number[] }> = {}
     data.forEach(show => {
-      if (show.year) {
-        yearCounts[show.year] = (yearCounts[show.year] || 0) + 1
-        if (!yearRatings[show.year]) yearRatings[show.year] = []
-        yearRatings[show.year].push(show.vote_average)
+      if (show.year && show.year >= 1990) {
+        if (!yearCounts[show.year]) {
+          yearCounts[show.year] = { count: 0, avgRating: 0, ratings: [] }
+        }
+        yearCounts[show.year].count++
+        yearCounts[show.year].ratings.push(show.vote_average)
       }
     })
-    const yearsSorted = Object.keys(yearCounts).map(Number).sort((a, b) => a - b)
-    const avgRatingByYear = yearsSorted.map(year => {
-      const ratings = yearRatings[year]
-      return ratings.reduce((sum, r) => sum + r, 0) / ratings.length
+    Object.keys(yearCounts).forEach(year => {
+      const yearNum = Number(year)
+      const ratings = yearCounts[yearNum].ratings
+      yearCounts[yearNum].avgRating = ratings.reduce((a, b) => a + b, 0) / ratings.length
+    })
+    const yearTimeSeries = Object.entries(yearCounts).sort((a, b) => Number(a[0]) - Number(b[0]))
+
+    // Genre performance
+    const genrePerformance = Object.keys(genreCounts).map(genre => {
+      const genreShows = data.filter(show =>
+        show.genres.some(g => GENRE_MAP[g] === genre)
+      )
+      return {
+        genre,
+        count: genreShows.length,
+        avgRating: genreShows.reduce((sum, show) => sum + show.vote_average, 0) / genreShows.length,
+        avgPopularity: genreShows.reduce((sum, show) => sum + show.popularity, 0) / genreShows.length
+      }
+    }).filter(g => g.count >= 50).sort((a, b) => b.avgRating - a.avgRating)
+
+    // Rating tiers
+    const ratingTiers: Record<string, number> = {}
+    data.forEach(show => {
+      if (show.rating_tier) {
+        ratingTiers[show.rating_tier] = (ratingTiers[show.rating_tier] || 0) + 1
+      }
     })
 
     // Language distribution
@@ -149,17 +205,20 @@ function App() {
     })
     const topLanguages = Object.entries(languageCounts).sort((a, b) => b[1] - a[1]).slice(0, 10)
 
-    // Genre performance (avg rating and count)
-    const genrePerformance = topGenres.map(([genre, count]) => {
-      const genreShows = data.filter(show =>
-        show.genres.some(g => GENRE_MAP[g] === genre)
-      )
-      const avgRating = genreShows.reduce((sum, s) => sum + s.vote_average, 0) / genreShows.length
-      const avgPopularity = genreShows.reduce((sum, s) => sum + s.popularity, 0) / genreShows.length
-      return { genre, count, avgRating, avgPopularity }
-    })
+    // Vote distribution
+    const voteRanges = [
+      { label: '0-100', min: 0, max: 100 },
+      { label: '100-500', min: 100, max: 500 },
+      { label: '500-1K', min: 500, max: 1000 },
+      { label: '1K-5K', min: 1000, max: 5000 },
+      { label: '5K+', min: 5000, max: Infinity }
+    ]
+    const voteDistribution = voteRanges.map(range => ({
+      ...range,
+      count: data.filter(show => show.vote_count >= range.min && show.vote_count < range.max).length
+    }))
 
-    // Decade-wise genre evolution
+    // Decade-Genre heatmap
     const decadeGenreData: Record<number, Record<string, number>> = {}
     data.forEach(show => {
       if (show.decade) {
@@ -172,23 +231,31 @@ function App() {
       }
     })
 
+    // Popularity vs Rating
+    const popularityRatingData = data.map(show => ({
+      rating: show.vote_average,
+      popularity: show.popularity,
+      votes: show.vote_count,
+      name: show.name
+    }))
+
     return {
       totalShows,
       avgRating,
       uniqueCountries,
       yearRange,
       top10,
-      ratingBins,
       ratingCounts,
       topGenres,
       decades,
       topCountries,
-      yearsSorted,
-      yearCounts,
-      avgRatingByYear,
-      topLanguages,
+      yearTimeSeries,
       genrePerformance,
-      decadeGenreData
+      ratingTiers,
+      topLanguages,
+      voteDistribution,
+      decadeGenreData,
+      popularityRatingData
     }
   }, [data])
 
@@ -217,38 +284,39 @@ function App() {
         </div>
       </header>
 
-      <div className="max-w-[1920px] mx-auto p-6 space-y-8">
+      {/* Main Content */}
+      <main className="max-w-[1920px] mx-auto p-6">
         {/* KPI Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          <KPICard title="TOTAL SHOWS" value={analytics.totalShows.toLocaleString()} icon="bar_chart" color="accent" />
-          <KPICard title="AVERAGE RATING" value={analytics.avgRating + '/10'} icon="star" color="yellow" />
-          <KPICard title="COUNTRIES" value={analytics.uniqueCountries.toString()} icon="public" color="blue" />
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+          <KPICard title="TOTAL SHOWS" value={analytics.totalShows.toLocaleString()} icon="movie" color="accent" />
+          <KPICard title="AVG RATING" value={analytics.avgRating} icon="star" color="yellow" />
+          <KPICard title="COUNTRIES" value={analytics.uniqueCountries} icon="public" color="blue" />
           <KPICard title="YEAR RANGE" value={analytics.yearRange} icon="calendar_today" color="green" />
         </div>
 
-        {/* Section: Overview Charts */}
-        <SectionHeader title="OVERVIEW METRICS" icon="dashboard" />
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Section 1: Overview - 2x2 Grid */}
+        <SectionHeader title="OVERVIEW" icon="dashboard" />
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-8">
           <ChartCard title="TOP 10 MOST POPULAR SHOWS">
             <Plot
               data={[{
                 type: 'bar',
                 orientation: 'h',
-                y: analytics.top10.map(show => show.name).reverse(),
+                y: analytics.top10.map(show => show.name.toUpperCase()).reverse(),
                 x: analytics.top10.map(show => show.popularity).reverse(),
                 marker: {
-                  color: analytics.top10.map(show => show.vote_average).reverse(),
-                  colorscale: [[0, '#C33D2D'], [0.5, '#F1C44F'], [1, '#165830']],
-                  colorbar: { title: { text: 'RATING', font: { size: 10 } }, titleside: 'right' },
-                  line: { color: '#1A1A1A', width: 1 }
+                  color: analytics.top10.map((show, i) => COLOR_SEQUENCE[i % COLOR_SEQUENCE.length]).reverse(),
+                  cornerradius: 4
                 },
-                hovertemplate: '<b>%{y}</b><br>Popularity: %{x:.2f}<br><extra></extra>'
+                hovertemplate: '%{y}<br>Popularity: %{x:.2f}<br><extra></extra>'
               }]}
               layout={{
                 ...PLOTLY_THEME,
-                margin: { l: 180, r: 60, t: 20, b: 50 },
-                height: 400,
-                xaxis: { ...PLOTLY_THEME.xaxis, title: { text: 'POPULARITY SCORE', font: { size: 11 } } }
+                margin: { l: 200, r: 20, t: 20, b: 40 },
+                height: 350,
+                xaxis: { ...PLOTLY_THEME.xaxis, title: { text: 'POPULARITY SCORE', font: { size: 10 } } },
+                yaxis: { ...PLOTLY_THEME.yaxis, tickfont: { size: 8 } },
+                showlegend: false
               }}
               config={{ responsive: true, displayModeBar: false }}
               className="w-full"
@@ -259,102 +327,49 @@ function App() {
             <Plot
               data={[{
                 type: 'bar',
-                x: analytics.ratingBins.slice(0, -1).map(b => `${b}-${b+1}`),
+                x: ['0-1', '1-2', '2-3', '3-4', '4-5', '5-6', '6-7', '7-8', '8-9', '9-10'],
                 y: analytics.ratingCounts,
-                marker: { color: '#2C6189', line: { color: '#1A1A1A', width: 1 } },
+                marker: {
+                  color: analytics.ratingCounts.map((_, i) => {
+                    const gradient = i / analytics.ratingCounts.length
+                    return gradient < 0.3 ? COLORS.accent : gradient < 0.7 ? COLORS.yellow : COLORS.green
+                  }),
+                  cornerradius: 4
+                },
                 hovertemplate: 'Rating: %{x}<br>Shows: %{y}<br><extra></extra>'
               }]}
               layout={{
                 ...PLOTLY_THEME,
-                margin: { l: 50, r: 50, t: 20, b: 50 },
-                height: 400,
-                xaxis: { ...PLOTLY_THEME.xaxis, title: { text: 'RATING RANGE', font: { size: 11 } } },
-                yaxis: { ...PLOTLY_THEME.yaxis, title: { text: 'NUMBER OF SHOWS', font: { size: 11 } } }
+                margin: { l: 50, r: 20, t: 20, b: 60 },
+                height: 350,
+                xaxis: { ...PLOTLY_THEME.xaxis, title: { text: 'RATING RANGE', font: { size: 10 } } },
+                yaxis: { ...PLOTLY_THEME.yaxis, title: { text: 'NUMBER OF SHOWS', font: { size: 10 } } },
+                showlegend: false
               }}
               config={{ responsive: true, displayModeBar: false }}
               className="w-full"
             />
           </ChartCard>
 
-          <div className="lg:col-span-2">
-            <ChartCard title="VOTE COUNT VS RATING (SIZE = POPULARITY)">
-              <Plot
-                data={[{
-                  type: 'scatter',
-                  mode: 'markers',
-                  x: data.map(show => show.vote_count),
-                  y: data.map(show => show.vote_average),
-                  marker: {
-                    size: data.map(show => Math.sqrt(show.popularity) * 2),
-                    color: data.map(show => show.decade || 2020),
-                    colorscale: [[0, '#C33D2D'], [0.33, '#F1C44F'], [0.66, '#2C6189'], [1, '#165830']],
-                    colorbar: { title: { text: 'DECADE', font: { size: 10 } }, titleside: 'right' },
-                    opacity: 0.7,
-                    line: { width: 0.5, color: '#1A1A1A' }
-                  },
-                  text: data.map(show => show.name),
-                  hovertemplate: '<b>%{text}</b><br>Rating: %{y}<br>Votes: %{x}<br><extra></extra>'
-                }]}
-                layout={{
-                  ...PLOTLY_THEME,
-                  margin: { l: 60, r: 80, t: 20, b: 60 },
-                  height: 500,
-                  xaxis: { ...PLOTLY_THEME.xaxis, title: { text: 'VOTE COUNT (LOG SCALE)', font: { size: 11 } }, type: 'log' },
-                  yaxis: { ...PLOTLY_THEME.yaxis, title: { text: 'RATING (0-10)', font: { size: 11 } } }
-                }}
-                config={{ responsive: true, displayModeBar: true }}
-                className="w-full"
-              />
-            </ChartCard>
-          </div>
-        </div>
-
-        {/* Section: Timeline Analysis */}
-        <SectionHeader title="TIMELINE ANALYSIS" icon="timeline" />
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="lg:col-span-2">
-            <ChartCard title="SHOWS OVER TIME (AREA CHART)">
-              <Plot
-                data={[{
-                  type: 'scatter',
-                  mode: 'lines',
-                  fill: 'tozeroy',
-                  x: analytics.yearsSorted,
-                  y: analytics.yearsSorted.map(year => analytics.yearCounts[year]),
-                  fillcolor: 'rgba(44, 97, 137, 0.3)',
-                  line: { color: '#2C6189', width: 2 },
-                  hovertemplate: 'Year: %{x}<br>Shows: %{y}<br><extra></extra>'
-                }]}
-                layout={{
-                  ...PLOTLY_THEME,
-                  margin: { l: 60, r: 50, t: 20, b: 60 },
-                  height: 400,
-                  xaxis: { ...PLOTLY_THEME.xaxis, title: { text: 'YEAR', font: { size: 11 } } },
-                  yaxis: { ...PLOTLY_THEME.yaxis, title: { text: 'NUMBER OF SHOWS', font: { size: 11 } } }
-                }}
-                config={{ responsive: true, displayModeBar: true }}
-                className="w-full"
-              />
-            </ChartCard>
-          </div>
-
-          <ChartCard title="AVERAGE RATING BY YEAR">
+          <ChartCard title="TOP GENRES">
             <Plot
               data={[{
-                type: 'scatter',
-                mode: 'lines+markers',
-                x: analytics.yearsSorted,
-                y: analytics.avgRatingByYear,
-                line: { color: '#165830', width: 2 },
-                marker: { size: 4, color: '#165830' },
-                hovertemplate: 'Year: %{x}<br>Avg Rating: %{y:.2f}<br><extra></extra>'
+                type: 'bar',
+                x: analytics.topGenres.map(([genre]) => genre.toUpperCase()),
+                y: analytics.topGenres.map(([, count]) => count),
+                marker: {
+                  color: COLOR_SEQUENCE,
+                  cornerradius: 4
+                },
+                hovertemplate: '%{x}<br>Shows: %{y}<br><extra></extra>'
               }]}
               layout={{
                 ...PLOTLY_THEME,
-                margin: { l: 60, r: 50, t: 20, b: 60 },
-                height: 400,
-                xaxis: { ...PLOTLY_THEME.xaxis, title: { text: 'YEAR', font: { size: 11 } } },
-                yaxis: { ...PLOTLY_THEME.yaxis, title: { text: 'AVERAGE RATING', font: { size: 11 } }, range: [0, 10] }
+                margin: { l: 50, r: 20, t: 20, b: 100 },
+                height: 350,
+                xaxis: { ...PLOTLY_THEME.xaxis, title: { text: 'GENRE', font: { size: 10 } }, tickangle: -45 },
+                yaxis: { ...PLOTLY_THEME.yaxis, title: { text: 'NUMBER OF SHOWS', font: { size: 10 } } },
+                showlegend: false
               }}
               config={{ responsive: true, displayModeBar: false }}
               className="w-full"
@@ -364,18 +379,22 @@ function App() {
           <ChartCard title="SHOWS BY DECADE">
             <Plot
               data={[{
-                type: 'bar',
-                x: analytics.decades.map(([decade]) => `${decade}s`),
-                y: analytics.decades.map(([, count]) => count),
-                marker: { color: '#165830', line: { width: 1, color: '#1A1A1A' } },
-                hovertemplate: '%{x}<br>Shows: %{y}<br><extra></extra>'
+                type: 'pie',
+                labels: analytics.decades.map(([decade]) => `${decade}s`),
+                values: analytics.decades.map(([, count]) => count),
+                marker: {
+                  colors: COLOR_SEQUENCE,
+                  line: { width: 0 }
+                },
+                textposition: 'inside',
+                textinfo: 'label+percent',
+                hovertemplate: '%{label}<br>Shows: %{value}<br>%{percent}<br><extra></extra>'
               }]}
               layout={{
                 ...PLOTLY_THEME,
-                margin: { l: 60, r: 50, t: 20, b: 80 },
-                height: 400,
-                xaxis: { ...PLOTLY_THEME.xaxis, title: { text: 'DECADE', font: { size: 11 } }, tickangle: -45 },
-                yaxis: { ...PLOTLY_THEME.yaxis, title: { text: 'NUMBER OF SHOWS', font: { size: 11 } } }
+                margin: { l: 0, r: 0, t: 0, b: 0 },
+                height: 350,
+                showlegend: false
               }}
               config={{ responsive: true, displayModeBar: false }}
               className="w-full"
@@ -383,31 +402,260 @@ function App() {
           </ChartCard>
         </div>
 
-        {/* Section: Genre Analysis */}
-        <SectionHeader title="GENRE ANALYSIS" icon="category" />
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <ChartCard title="TOP 10 GENRES">
+        {/* Section 2: Geographic Distribution - 2x2 Grid */}
+        <SectionHeader title="GEOGRAPHIC DISTRIBUTION" icon="language" />
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-8">
+          <ChartCard title="TOP 15 COUNTRIES">
             <Plot
               data={[{
                 type: 'bar',
-                x: analytics.topGenres.map(([genre]) => genre.toUpperCase()),
-                y: analytics.topGenres.map(([, count]) => count),
-                marker: { color: '#C33D2D', line: { width: 1, color: '#1A1A1A' } },
-                hovertemplate: '%{x}<br>Shows: %{y}<br><extra></extra>'
+                orientation: 'h',
+                y: analytics.topCountries.map(([country]) => country).reverse(),
+                x: analytics.topCountries.map(([, count]) => count).reverse(),
+                marker: {
+                  color: COLORS.blue,
+                  cornerradius: 4
+                },
+                hovertemplate: '%{y}<br>Shows: %{x}<br><extra></extra>'
               }]}
               layout={{
                 ...PLOTLY_THEME,
-                margin: { l: 60, r: 50, t: 20, b: 120 },
-                height: 400,
-                xaxis: { ...PLOTLY_THEME.xaxis, title: { text: 'GENRE', font: { size: 11 } }, tickangle: -45 },
-                yaxis: { ...PLOTLY_THEME.yaxis, title: { text: 'NUMBER OF SHOWS', font: { size: 11 } } }
+                margin: { l: 60, r: 20, t: 20, b: 40 },
+                height: 350,
+                xaxis: { ...PLOTLY_THEME.xaxis, title: { text: 'NUMBER OF SHOWS', font: { size: 10 } } },
+                yaxis: { ...PLOTLY_THEME.yaxis, tickfont: { size: 9 } },
+                showlegend: false
               }}
               config={{ responsive: true, displayModeBar: false }}
               className="w-full"
             />
           </ChartCard>
 
-          <ChartCard title="GENRE PERFORMANCE (RATING VS POPULARITY)">
+          <ChartCard title="LANGUAGE DISTRIBUTION">
+            <Plot
+              data={[{
+                type: 'sunburst',
+                labels: ['ALL', ...analytics.topLanguages.map(([lang]) => lang.toUpperCase())],
+                parents: ['', ...analytics.topLanguages.map(() => 'ALL')],
+                values: [data.length, ...analytics.topLanguages.map(([, count]) => count)],
+                marker: {
+                  colors: [COLORS.bgAccent, ...COLOR_SEQUENCE],
+                  line: { width: 0 }
+                },
+                textinfo: 'label+percent',
+                hovertemplate: '%{label}<br>Shows: %{value}<br>%{percentParent}<br><extra></extra>'
+              }]}
+              layout={{
+                ...PLOTLY_THEME,
+                margin: { l: 0, r: 0, t: 0, b: 0 },
+                height: 350
+              }}
+              config={{ responsive: true, displayModeBar: false }}
+              className="w-full"
+            />
+          </ChartCard>
+
+          <ChartCard title="RATING BY COUNTRY (TOP 10)">
+            <Plot
+              data={[{
+                type: 'box',
+                y: analytics.topCountries.slice(0, 10).map(([country]) => country),
+                x: analytics.topCountries.slice(0, 10).map(([country]) =>
+                  data.filter(show => show.countries.includes(country)).map(show => show.vote_average)
+                ).flat(),
+                orientation: 'h',
+                marker: { color: COLORS.green },
+                line: { width: 0 },
+                fillcolor: COLORS.bgAccent,
+                hovertemplate: '%{y}<br>Rating: %{x}<br><extra></extra>'
+              }]}
+              layout={{
+                ...PLOTLY_THEME,
+                margin: { l: 60, r: 20, t: 20, b: 40 },
+                height: 350,
+                xaxis: { ...PLOTLY_THEME.xaxis, title: { text: 'RATING', font: { size: 10 } }, range: [0, 10] },
+                yaxis: { ...PLOTLY_THEME.yaxis, tickfont: { size: 9 } },
+                showlegend: false
+              }}
+              config={{ responsive: true, displayModeBar: false }}
+              className="w-full"
+            />
+          </ChartCard>
+
+          <ChartCard title="PRODUCTION VOLUME HEATMAP">
+            <Plot
+              data={[{
+                type: 'heatmap',
+                z: analytics.topCountries.slice(0, 8).map(([country]) =>
+                  analytics.decades.map(([decade]) =>
+                    data.filter(show =>
+                      show.countries.includes(country) && show.decade === Number(decade)
+                    ).length
+                  )
+                ),
+                x: analytics.decades.map(([decade]) => `${decade}s`),
+                y: analytics.topCountries.slice(0, 8).map(([country]) => country),
+                colorscale: [[0, COLORS.bgWhite], [0.5, COLORS.yellow], [1, COLORS.accent]],
+                hovertemplate: 'Country: %{y}<br>Decade: %{x}<br>Shows: %{z}<br><extra></extra>'
+              }]}
+              layout={{
+                ...PLOTLY_THEME,
+                margin: { l: 60, r: 20, t: 20, b: 40 },
+                height: 350,
+                xaxis: { ...PLOTLY_THEME.xaxis, tickfont: { size: 9 } },
+                yaxis: { ...PLOTLY_THEME.yaxis, tickfont: { size: 9 } }
+              }}
+              config={{ responsive: true, displayModeBar: false }}
+              className="w-full"
+            />
+          </ChartCard>
+        </div>
+
+        {/* Section 3: Time Analysis - 2x2 Grid */}
+        <SectionHeader title="TIME ANALYSIS" icon="timeline" />
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-8">
+          <ChartCard title="SHOWS PER YEAR (1990-2025)">
+            <Plot
+              data={[{
+                type: 'scatter',
+                mode: 'lines',
+                x: analytics.yearTimeSeries.map(([year]) => Number(year)),
+                y: analytics.yearTimeSeries.map(([, data]) => data.count),
+                line: { color: COLORS.blue, width: 2 },
+                fill: 'tozeroy',
+                fillcolor: 'rgba(44, 97, 137, 0.1)',
+                hovertemplate: 'Year: %{x}<br>Shows: %{y}<br><extra></extra>'
+              }]}
+              layout={{
+                ...PLOTLY_THEME,
+                margin: { l: 50, r: 20, t: 20, b: 40 },
+                height: 350,
+                xaxis: { ...PLOTLY_THEME.xaxis, title: { text: 'YEAR', font: { size: 10 } } },
+                yaxis: { ...PLOTLY_THEME.yaxis, title: { text: 'NUMBER OF SHOWS', font: { size: 10 } } },
+                showlegend: false
+              }}
+              config={{ responsive: true, displayModeBar: false }}
+              className="w-full"
+            />
+          </ChartCard>
+
+          <ChartCard title="AVERAGE RATING TREND (1990-2025)">
+            <Plot
+              data={[{
+                type: 'scatter',
+                mode: 'lines+markers',
+                x: analytics.yearTimeSeries.map(([year]) => Number(year)),
+                y: analytics.yearTimeSeries.map(([, data]) => data.avgRating),
+                line: { color: COLORS.green, width: 2 },
+                marker: { size: 4, color: COLORS.green },
+                hovertemplate: 'Year: %{x}<br>Avg Rating: %{y:.2f}<br><extra></extra>'
+              }]}
+              layout={{
+                ...PLOTLY_THEME,
+                margin: { l: 50, r: 20, t: 20, b: 40 },
+                height: 350,
+                xaxis: { ...PLOTLY_THEME.xaxis, title: { text: 'YEAR', font: { size: 10 } } },
+                yaxis: { ...PLOTLY_THEME.yaxis, title: { text: 'AVERAGE RATING', font: { size: 10 } }, range: [5, 9] },
+                showlegend: false
+              }}
+              config={{ responsive: true, displayModeBar: false }}
+              className="w-full"
+            />
+          </ChartCard>
+
+          <ChartCard title="GENRE EVOLUTION OVER DECADES">
+            <Plot
+              data={Object.keys(GENRE_MAP).slice(0, 6).map((genreId, i) => ({
+                type: 'scatter',
+                mode: 'lines',
+                name: GENRE_MAP[Number(genreId)].toUpperCase(),
+                x: analytics.decades.map(([decade]) => `${decade}s`),
+                y: analytics.decades.map(([decade]) => {
+                  const decadeData = analytics.decadeGenreData[Number(decade)]
+                  return decadeData ? (decadeData[GENRE_MAP[Number(genreId)]] || 0) : 0
+                }),
+                line: { color: COLOR_SEQUENCE[i], width: 2 },
+                hovertemplate: '%{fullData.name}<br>%{x}: %{y} shows<br><extra></extra>'
+              }))}
+              layout={{
+                ...PLOTLY_THEME,
+                margin: { l: 50, r: 20, t: 20, b: 40 },
+                height: 350,
+                xaxis: { ...PLOTLY_THEME.xaxis, title: { text: 'DECADE', font: { size: 10 } } },
+                yaxis: { ...PLOTLY_THEME.yaxis, title: { text: 'NUMBER OF SHOWS', font: { size: 10 } } },
+                showlegend: true,
+                legend: { x: 0, y: 1, font: { size: 8 } }
+              }}
+              config={{ responsive: true, displayModeBar: false }}
+              className="w-full"
+            />
+          </ChartCard>
+
+          <ChartCard title="RATING TIER DISTRIBUTION">
+            <Plot
+              data={[{
+                type: 'pie',
+                labels: Object.keys(analytics.ratingTiers),
+                values: Object.values(analytics.ratingTiers),
+                marker: {
+                  colors: [COLORS.accent, COLORS.yellow, COLORS.bgAccent, COLORS.blue, COLORS.green],
+                  line: { width: 0 }
+                },
+                textposition: 'inside',
+                textinfo: 'label+percent',
+                hole: 0.4,
+                hovertemplate: '%{label}<br>Shows: %{value}<br>%{percent}<br><extra></extra>'
+              }]}
+              layout={{
+                ...PLOTLY_THEME,
+                margin: { l: 0, r: 0, t: 0, b: 0 },
+                height: 350,
+                showlegend: false,
+                annotations: [{
+                  text: 'RATING<br>TIERS',
+                  showarrow: false,
+                  font: { size: 14, color: COLORS.textPrimary }
+                }]
+              }}
+              config={{ responsive: true, displayModeBar: false }}
+              className="w-full"
+            />
+          </ChartCard>
+        </div>
+
+        {/* Section 4: Advanced Analytics - 2x2 Grid */}
+        <SectionHeader title="ADVANCED ANALYTICS" icon="analytics" />
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-8">
+          <ChartCard title="POPULARITY VS RATING CORRELATION">
+            <Plot
+              data={[{
+                type: 'scattergl',
+                mode: 'markers',
+                x: analytics.popularityRatingData.map(d => d.rating),
+                y: analytics.popularityRatingData.map(d => Math.log10(d.popularity + 1)),
+                marker: {
+                  size: 3,
+                  color: analytics.popularityRatingData.map(d => d.rating),
+                  colorscale: [[0, COLORS.accent], [0.5, COLORS.yellow], [1, COLORS.green]],
+                  opacity: 0.6,
+                  colorbar: { title: { text: 'RATING', font: { size: 10 } }, titleside: 'right', len: 0.5 }
+                },
+                hovertemplate: 'Rating: %{x:.1f}<br>Log Popularity: %{y:.2f}<br><extra></extra>'
+              }]}
+              layout={{
+                ...PLOTLY_THEME,
+                margin: { l: 50, r: 60, t: 20, b: 40 },
+                height: 350,
+                xaxis: { ...PLOTLY_THEME.xaxis, title: { text: 'RATING', font: { size: 10 } } },
+                yaxis: { ...PLOTLY_THEME.yaxis, title: { text: 'LOG POPULARITY', font: { size: 10 } } },
+                showlegend: false
+              }}
+              config={{ responsive: true, displayModeBar: false }}
+              className="w-full"
+            />
+          </ChartCard>
+
+          <ChartCard title="GENRE PERFORMANCE BUBBLE CHART">
             <Plot
               data={[{
                 type: 'scatter',
@@ -416,125 +664,20 @@ function App() {
                 y: analytics.genrePerformance.map(g => g.avgPopularity),
                 marker: {
                   size: analytics.genrePerformance.map(g => Math.sqrt(g.count) * 3),
-                  color: analytics.genrePerformance.map(g => g.avgRating),
-                  colorscale: [[0, '#C33D2D'], [0.5, '#F1C44F'], [1, '#165830']],
-                  line: { color: '#1A1A1A', width: 1 },
-                  colorbar: { title: { text: 'RATING', font: { size: 10 } }, titleside: 'right' }
+                  color: analytics.genrePerformance.map((_, i) => COLOR_SEQUENCE[i % COLOR_SEQUENCE.length]),
+                  opacity: 0.7
                 },
                 text: analytics.genrePerformance.map(g => g.genre.toUpperCase()),
-                textposition: 'top center',
-                textfont: { size: 8 },
+                textposition: 'middle center',
+                textfont: { size: 7, color: COLORS.textPrimary },
                 hovertemplate: '<b>%{text}</b><br>Avg Rating: %{x:.2f}<br>Avg Popularity: %{y:.2f}<br><extra></extra>'
               }]}
               layout={{
                 ...PLOTLY_THEME,
-                margin: { l: 60, r: 80, t: 30, b: 60 },
-                height: 400,
-                xaxis: { ...PLOTLY_THEME.xaxis, title: { text: 'AVERAGE RATING', font: { size: 11 } } },
-                yaxis: { ...PLOTLY_THEME.yaxis, title: { text: 'AVERAGE POPULARITY', font: { size: 11 } } }
-              }}
-              config={{ responsive: true, displayModeBar: false }}
-              className="w-full"
-            />
-          </ChartCard>
-
-          <div className="lg:col-span-2">
-            <ChartCard title="RATING DISTRIBUTION BY TOP GENRES">
-              <Plot
-                data={analytics.topGenres.slice(0, 8).map(([genre]) => ({
-                  type: 'box',
-                  name: genre.toUpperCase(),
-                  y: data.filter(show => show.genres.some(g => GENRE_MAP[g] === genre)).map(show => show.vote_average),
-                  marker: { color: '#2C6189' },
-                  line: { color: '#1A1A1A' }
-                }))}
-                layout={{
-                  ...PLOTLY_THEME,
-                  margin: { l: 60, r: 50, t: 20, b: 120 },
-                  height: 450,
-                  showlegend: false,
-                  xaxis: { ...PLOTLY_THEME.xaxis, tickangle: -45 },
-                  yaxis: { ...PLOTLY_THEME.yaxis, title: { text: 'RATING', font: { size: 11 } } }
-                }}
-                config={{ responsive: true, displayModeBar: false }}
-                className="w-full"
-              />
-            </ChartCard>
-          </div>
-
-          <div className="lg:col-span-2">
-            <ChartCard title="GENRE EVOLUTION OVER DECADES (STACKED AREA)">
-              <Plot
-                data={analytics.topGenres.slice(0, 6).map(([genre]) => ({
-                  type: 'scatter',
-                  mode: 'lines',
-                  fill: 'tonexty',
-                  name: genre.toUpperCase(),
-                  x: analytics.decades.map(([d]) => `${d}s`),
-                  y: analytics.decades.map(([d]) => analytics.decadeGenreData[Number(d)]?.[genre] || 0),
-                  stackgroup: 'one',
-                  hovertemplate: '<b>%{fullData.name}</b><br>Shows: %{y}<br><extra></extra>'
-                }))}
-                layout={{
-                  ...PLOTLY_THEME,
-                  margin: { l: 60, r: 50, t: 20, b: 80 },
-                  height: 450,
-                  xaxis: { ...PLOTLY_THEME.xaxis, title: { text: 'DECADE', font: { size: 11 } } },
-                  yaxis: { ...PLOTLY_THEME.yaxis, title: { text: 'NUMBER OF SHOWS', font: { size: 11 } } },
-                  showlegend: true,
-                  legend: { x: 0, y: 1, orientation: 'h' }
-                }}
-                config={{ responsive: true, displayModeBar: false }}
-                className="w-full"
-              />
-            </ChartCard>
-          </div>
-        </div>
-
-        {/* Section: Geographic Distribution */}
-        <SectionHeader title="GEOGRAPHIC DISTRIBUTION" icon="map" />
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="lg:col-span-2">
-            <ChartCard title="TOP 15 COUNTRIES">
-              <Plot
-                data={[{
-                  type: 'bar',
-                  x: analytics.topCountries.map(([country]) => country),
-                  y: analytics.topCountries.map(([, count]) => count),
-                  marker: { color: '#F1C44F', line: { width: 1, color: '#1A1A1A' } },
-                  hovertemplate: '%{x}<br>Shows: %{y}<br><extra></extra>'
-                }]}
-                layout={{
-                  ...PLOTLY_THEME,
-                  margin: { l: 60, r: 50, t: 20, b: 80 },
-                  height: 400,
-                  xaxis: { ...PLOTLY_THEME.xaxis, title: { text: 'COUNTRY CODE', font: { size: 11 } }, tickangle: -45 },
-                  yaxis: { ...PLOTLY_THEME.yaxis, title: { text: 'NUMBER OF SHOWS', font: { size: 11 } } }
-                }}
-                config={{ responsive: true, displayModeBar: false }}
-                className="w-full"
-              />
-            </ChartCard>
-          </div>
-
-          <ChartCard title="TOP 10 LANGUAGES">
-            <Plot
-              data={[{
-                type: 'pie',
-                labels: analytics.topLanguages.map(([lang]) => lang.toUpperCase()),
-                values: analytics.topLanguages.map(([, count]) => count),
-                marker: {
-                  colors: ['#C33D2D', '#F1C44F', '#2C6189', '#165830', '#F5F0DE', '#C33D2D', '#F1C44F', '#2C6189', '#165830', '#F5F0DE'],
-                  line: { color: '#1A1A1A', width: 2 }
-                },
-                textinfo: 'label+percent',
-                textfont: { size: 10 },
-                hovertemplate: '<b>%{label}</b><br>Shows: %{value}<br>%{percent}<br><extra></extra>'
-              }]}
-              layout={{
-                ...PLOTLY_THEME,
-                margin: { l: 20, r: 20, t: 20, b: 20 },
-                height: 400,
+                margin: { l: 50, r: 20, t: 20, b: 40 },
+                height: 350,
+                xaxis: { ...PLOTLY_THEME.xaxis, title: { text: 'AVERAGE RATING', font: { size: 10 } } },
+                yaxis: { ...PLOTLY_THEME.yaxis, title: { text: 'AVERAGE POPULARITY', font: { size: 10 } } },
                 showlegend: false
               }}
               config={{ responsive: true, displayModeBar: false }}
@@ -542,71 +685,27 @@ function App() {
             />
           </ChartCard>
 
-          <ChartCard title="COUNTRY TREEMAP (TOP 20)">
+          <ChartCard title="VOTE COUNT DISTRIBUTION">
             <Plot
               data={[{
-                type: 'treemap',
-                labels: analytics.topCountries.slice(0, 20).map(([c]) => c),
-                values: analytics.topCountries.slice(0, 20).map(([, count]) => count),
-                parents: analytics.topCountries.slice(0, 20).map(() => ''),
-                textinfo: 'label+value',
+                type: 'bar',
+                x: analytics.voteDistribution.map(v => v.label),
+                y: analytics.voteDistribution.map(v => v.count),
                 marker: {
-                  colorscale: [[0, '#C33D2D'], [0.5, '#F1C44F'], [1, '#2C6189']],
-                  line: { color: '#1A1A1A', width: 2 }
+                  color: analytics.voteDistribution.map((_, i) => {
+                    const colors = [COLORS.accent, COLORS.yellow, COLORS.bgAccent, COLORS.blue, COLORS.green]
+                    return colors[i]
+                  }),
+                  cornerradius: 4
                 },
-                hovertemplate: '<b>%{label}</b><br>Shows: %{value}<br><extra></extra>'
+                hovertemplate: 'Votes: %{x}<br>Shows: %{y}<br><extra></extra>'
               }]}
               layout={{
                 ...PLOTLY_THEME,
-                margin: { l: 0, r: 0, t: 0, b: 0 },
-                height: 400
-              }}
-              config={{ responsive: true, displayModeBar: false }}
-              className="w-full"
-            />
-          </ChartCard>
-        </div>
-
-        {/* Section: Statistical Analysis */}
-        <SectionHeader title="STATISTICAL ANALYSIS" icon="analytics" />
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <ChartCard title="RATING VS POPULARITY (2D HISTOGRAM)">
-            <Plot
-              data={[{
-                type: 'histogram2d',
-                x: data.map(show => show.vote_average),
-                y: data.map(show => Math.log10(show.popularity + 1)),
-                colorscale: [[0, '#FBF8ED'], [0.5, '#F1C44F'], [1, '#C33D2D']],
-                colorbar: { title: { text: 'COUNT', font: { size: 10 } }, titleside: 'right' },
-                hovertemplate: 'Rating: %{x}<br>Log Popularity: %{y:.2f}<br>Count: %{z}<br><extra></extra>'
-              }]}
-              layout={{
-                ...PLOTLY_THEME,
-                margin: { l: 60, r: 80, t: 20, b: 60 },
-                height: 400,
-                xaxis: { ...PLOTLY_THEME.xaxis, title: { text: 'RATING', font: { size: 11 } } },
-                yaxis: { ...PLOTLY_THEME.yaxis, title: { text: 'LOG POPULARITY', font: { size: 11 } } }
-              }}
-              config={{ responsive: true, displayModeBar: false }}
-              className="w-full"
-            />
-          </ChartCard>
-
-          <ChartCard title="VOTE COUNT DISTRIBUTION (VIOLIN PLOT)">
-            <Plot
-              data={[{
-                type: 'violin',
-                y: data.map(show => Math.log10(show.vote_count + 1)),
-                box: { visible: true },
-                line: { color: '#2C6189' },
-                fillcolor: 'rgba(44, 97, 137, 0.5)',
-                hovertemplate: 'Log Votes: %{y:.2f}<br><extra></extra>'
-              }]}
-              layout={{
-                ...PLOTLY_THEME,
-                margin: { l: 60, r: 50, t: 20, b: 60 },
-                height: 400,
-                yaxis: { ...PLOTLY_THEME.yaxis, title: { text: 'LOG VOTE COUNT', font: { size: 11 } } },
+                margin: { l: 50, r: 20, t: 20, b: 40 },
+                height: 350,
+                xaxis: { ...PLOTLY_THEME.xaxis, title: { text: 'VOTE COUNT RANGE', font: { size: 10 } } },
+                yaxis: { ...PLOTLY_THEME.yaxis, title: { text: 'NUMBER OF SHOWS', font: { size: 10 } } },
                 showlegend: false
               }}
               config={{ responsive: true, displayModeBar: false }}
@@ -614,137 +713,29 @@ function App() {
             />
           </ChartCard>
 
-          <div className="lg:col-span-2">
-            <ChartCard title="POPULARITY VS RATING DENSITY CONTOUR">
-              <Plot
-                data={[{
-                  type: 'histogram2dcontour',
-                  x: data.map(show => show.vote_average),
-                  y: data.map(show => show.popularity),
-                  colorscale: [[0, '#FBF8ED'], [0.3, '#F1C44F'], [0.7, '#2C6189'], [1, '#165830']],
-                  contours: { coloring: 'heatmap' },
-                  colorbar: { title: { text: 'DENSITY', font: { size: 10 } }, titleside: 'right' },
-                  hovertemplate: 'Rating: %{x}<br>Popularity: %{y:.2f}<br><extra></extra>'
-                }]}
-                layout={{
-                  ...PLOTLY_THEME,
-                  margin: { l: 60, r: 80, t: 20, b: 60 },
-                  height: 500,
-                  xaxis: { ...PLOTLY_THEME.xaxis, title: { text: 'RATING', font: { size: 11 } } },
-                  yaxis: { ...PLOTLY_THEME.yaxis, title: { text: 'POPULARITY', font: { size: 11 } }, type: 'log' }
-                }}
-                config={{ responsive: true, displayModeBar: true }}
-                className="w-full"
-              />
-            </ChartCard>
-          </div>
-        </div>
-
-        {/* Section: Advanced Analytics */}
-        <SectionHeader title="ADVANCED ANALYTICS" icon="insights" />
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="lg:col-span-2">
-            <ChartCard title="3D VISUALIZATION (RATING, POPULARITY, VOTES)">
-              <Plot
-                data={[{
-                  type: 'scatter3d',
-                  mode: 'markers',
-                  x: data.map(show => show.vote_average),
-                  y: data.map(show => Math.log10(show.popularity + 1)),
-                  z: data.map(show => Math.log10(show.vote_count + 1)),
-                  marker: {
-                    size: 3,
-                    color: data.map(show => show.decade || 2020),
-                    colorscale: [[0, '#C33D2D'], [0.33, '#F1C44F'], [0.66, '#2C6189'], [1, '#165830']],
-                    colorbar: { title: { text: 'DECADE', font: { size: 10 } }, titleside: 'right' },
-                    opacity: 0.8,
-                    line: { color: '#1A1A1A', width: 0.5 }
-                  },
-                  text: data.map(show => show.name),
-                  hovertemplate: '<b>%{text}</b><br>Rating: %{x}<br>Log Pop: %{y:.2f}<br>Log Votes: %{z:.2f}<br><extra></extra>'
-                }]}
-                layout={{
-                  ...PLOTLY_THEME,
-                  margin: { l: 0, r: 0, t: 0, b: 0 },
-                  height: 600,
-                  scene: {
-                    xaxis: { title: { text: 'RATING', font: { size: 10 } }, gridcolor: '#E8E0C8', backgroundcolor: '#FBF8ED' },
-                    yaxis: { title: { text: 'LOG POPULARITY', font: { size: 10 } }, gridcolor: '#E8E0C8', backgroundcolor: '#FBF8ED' },
-                    zaxis: { title: { text: 'LOG VOTES', font: { size: 10 } }, gridcolor: '#E8E0C8', backgroundcolor: '#FBF8ED' },
-                    bgcolor: '#FBF8ED'
-                  }
-                }}
-                config={{ responsive: true, displayModeBar: true }}
-                className="w-full"
-              />
-            </ChartCard>
-          </div>
-
-          <ChartCard title="CORRELATION MATRIX">
+          <ChartCard title="RATING QUALITY MATRIX">
             <Plot
               data={[{
-                type: 'heatmap',
-                z: [
-                  [1, 0.15, 0.25, -0.05],
-                  [0.15, 1, 0.72, 0.18],
-                  [0.25, 0.72, 1, 0.12],
-                  [-0.05, 0.18, 0.12, 1]
-                ],
-                x: ['RATING', 'POPULARITY', 'VOTES', 'YEAR'],
-                y: ['RATING', 'POPULARITY', 'VOTES', 'YEAR'],
-                colorscale: [[0, '#C33D2D'], [0.5, '#FBF8ED'], [1, '#2C6189']],
-                colorbar: { title: { text: 'CORRELATION', font: { size: 10 } }, titleside: 'right' },
-                text: [
-                  ['1.00', '0.15', '0.25', '-0.05'],
-                  ['0.15', '1.00', '0.72', '0.18'],
-                  ['0.25', '0.72', '1.00', '0.12'],
-                  ['-0.05', '0.18', '0.12', '1.00']
-                ],
-                texttemplate: '%{text}',
-                textfont: { size: 12 },
-                hovertemplate: '%{y} vs %{x}<br>Correlation: %{z}<br><extra></extra>'
-              }]}
-              layout={{
-                ...PLOTLY_THEME,
-                margin: { l: 100, r: 80, t: 20, b: 100 },
-                height: 400,
-                xaxis: { side: 'bottom', tickangle: -45 },
-                yaxis: { autorange: 'reversed' }
-              }}
-              config={{ responsive: true, displayModeBar: false }}
-              className="w-full"
-            />
-          </ChartCard>
-
-          <ChartCard title="LANGUAGE HIERARCHY (SUNBURST)">
-            <Plot
-              data={[{
-                type: 'sunburst',
-                labels: [
-                  'ALL SHOWS',
-                  ...analytics.topLanguages.slice(0, 8).map(([lang]) => lang.toUpperCase()),
-                  ...analytics.topLanguages.slice(0, 8).flatMap(([lang]) => [`${lang.toUpperCase()}-HIGH`, `${lang.toUpperCase()}-LOW`])
-                ],
-                parents: [
-                  '',
-                  ...analytics.topLanguages.slice(0, 8).map(() => 'ALL SHOWS'),
-                  ...analytics.topLanguages.slice(0, 8).flatMap(([lang]) => [lang.toUpperCase(), lang.toUpperCase()])
-                ],
-                values: [
-                  analytics.totalShows,
-                  ...analytics.topLanguages.slice(0, 8).map(([, count]) => count),
-                  ...analytics.topLanguages.slice(0, 8).flatMap(([, count]) => [Math.floor(count * 0.6), Math.floor(count * 0.4)])
-                ],
+                type: 'scatter',
+                mode: 'markers',
+                x: data.map(show => show.vote_count),
+                y: data.map(show => show.vote_average),
                 marker: {
-                  colorscale: [[0, '#C33D2D'], [0.5, '#F1C44F'], [1, '#2C6189']],
-                  line: { color: '#1A1A1A', width: 2 }
+                  size: 2,
+                  color: data.map(show => show.vote_count),
+                  colorscale: [[0, COLORS.bgAccent], [0.5, COLORS.yellow], [1, COLORS.accent]],
+                  opacity: 0.4,
+                  colorbar: { title: { text: 'VOTES', font: { size: 10 } }, titleside: 'right', len: 0.5 }
                 },
-                hovertemplate: '<b>%{label}</b><br>Shows: %{value}<br><extra></extra>'
+                hovertemplate: 'Votes: %{x}<br>Rating: %{y:.1f}<br><extra></extra>'
               }]}
               layout={{
                 ...PLOTLY_THEME,
-                margin: { l: 0, r: 0, t: 0, b: 0 },
-                height: 400
+                margin: { l: 50, r: 60, t: 20, b: 40 },
+                height: 350,
+                xaxis: { ...PLOTLY_THEME.xaxis, title: { text: 'VOTE COUNT (LOG SCALE)', font: { size: 10 } }, type: 'log' },
+                yaxis: { ...PLOTLY_THEME.yaxis, title: { text: 'RATING', font: { size: 10 } } },
+                showlegend: false
               }}
               config={{ responsive: true, displayModeBar: false }}
               className="w-full"
@@ -752,143 +743,70 @@ function App() {
           </ChartCard>
         </div>
 
-        {/* Section: Comparative Analysis */}
-        <SectionHeader title="COMPARATIVE ANALYSIS" icon="compare_arrows" />
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="lg:col-span-2">
-            <ChartCard title="TOP 5 SHOWS COMPARISON (RADAR CHART)">
-              <Plot
-                data={analytics.top10.slice(0, 5).map(show => ({
-                  type: 'scatterpolar',
-                  r: [
-                    show.vote_average,
-                    Math.min(show.popularity / 30, 10),
-                    Math.min(Math.log10(show.vote_count + 1), 10),
-                    show.genres.length * 2,
-                    7
-                  ],
-                  theta: ['RATING', 'POPULARITY', 'VOTES', 'GENRES', 'OVERALL'],
-                  fill: 'toself',
-                  name: show.name.length > 20 ? show.name.substring(0, 20) + '...' : show.name,
-                  hovertemplate: '<b>%{fullData.name}</b><br>%{theta}: %{r:.2f}<br><extra></extra>'
-                }))}
-                layout={{
-                  ...PLOTLY_THEME,
-                  margin: { l: 80, r: 80, t: 40, b: 80 },
-                  height: 500,
-                  polar: {
-                    radialaxis: { visible: true, range: [0, 10], gridcolor: '#E8E0C8' },
-                    bgcolor: '#FBF8ED'
-                  },
-                  showlegend: true,
-                  legend: { x: 0, y: -0.2, orientation: 'h' }
-                }}
-                config={{ responsive: true, displayModeBar: false }}
-                className="w-full"
-              />
-            </ChartCard>
-          </div>
-
-          <ChartCard title="GENRE FLOW (SANKEY DIAGRAM)">
+        {/* Section 5: Genre Deep Dive - 2x2 Grid */}
+        <SectionHeader title="GENRE DEEP DIVE" icon="category" />
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-8">
+          <ChartCard title="GENRE CO-OCCURRENCE NETWORK">
             <Plot
               data={[{
                 type: 'sankey',
                 node: {
-                  label: [
-                    ...analytics.topGenres.slice(0, 6).map(([g]) => g.toUpperCase()),
-                    'HIGH RATING', 'MED RATING', 'LOW RATING'
-                  ],
-                  color: ['#C33D2D', '#F1C44F', '#2C6189', '#165830', '#C33D2D', '#F1C44F', '#165830', '#F1C44F', '#C33D2D'],
-                  pad: 15,
-                  thickness: 20,
-                  line: { color: '#1A1A1A', width: 1 }
+                  label: analytics.topGenres.slice(0, 8).map(([genre]) => genre.toUpperCase()),
+                  color: COLOR_SEQUENCE.slice(0, 8),
+                  thickness: 20
                 },
-                link: {
-                  source: [0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5],
-                  target: [6, 7, 6, 7, 6, 7, 6, 8, 6, 7, 6, 7],
-                  value: [800, 600, 700, 500, 400, 300, 200, 150, 180, 120, 160, 140],
-                  color: 'rgba(195, 61, 45, 0.3)'
-                }
+                link: (() => {
+                  const links: { source: number, target: number, value: number }[] = []
+                  const genres = analytics.topGenres.slice(0, 8).map(([genre]) => genre)
+
+                  genres.forEach((genre1, i) => {
+                    genres.forEach((genre2, j) => {
+                      if (i < j) {
+                        const count = data.filter(show => {
+                          const hasGenre1 = show.genres.some(g => GENRE_MAP[g] === genre1)
+                          const hasGenre2 = show.genres.some(g => GENRE_MAP[g] === genre2)
+                          return hasGenre1 && hasGenre2
+                        }).length
+                        if (count > 50) {
+                          links.push({ source: i, target: j, value: count })
+                        }
+                      }
+                    })
+                  })
+                  return links
+                })()
               }]}
               layout={{
                 ...PLOTLY_THEME,
                 margin: { l: 20, r: 20, t: 20, b: 20 },
-                height: 400
+                height: 350
               }}
               config={{ responsive: true, displayModeBar: false }}
               className="w-full"
             />
           </ChartCard>
 
-          <ChartCard title="PARALLEL COORDINATES (TOP 100 SHOWS)">
+          <ChartCard title="RATING DISTRIBUTION BY GENRE">
             <Plot
-              data={[{
-                type: 'parcoords',
-                line: {
-                  color: data.slice(0, 100).map(show => show.vote_average),
-                  colorscale: [[0, '#C33D2D'], [0.5, '#F1C44F'], [1, '#165830']],
-                  showscale: true,
-                  cmin: 0,
-                  cmax: 10
-                },
-                dimensions: [
-                  {
-                    label: 'RATING',
-                    values: data.slice(0, 100).map(show => show.vote_average),
-                    range: [0, 10]
-                  },
-                  {
-                    label: 'POPULARITY',
-                    values: data.slice(0, 100).map(show => Math.log10(show.popularity + 1)),
-                    range: [0, 3]
-                  },
-                  {
-                    label: 'VOTES',
-                    values: data.slice(0, 100).map(show => Math.log10(show.vote_count + 1)),
-                    range: [0, 5]
-                  },
-                  {
-                    label: 'YEAR',
-                    values: data.slice(0, 100).map(show => show.year || 2020),
-                    range: [1944, 2025]
-                  }
-                ]
-              }]}
+              data={analytics.topGenres.slice(0, 6).map(([genre], i) => ({
+                type: 'violin',
+                name: genre.toUpperCase(),
+                y: data.filter(show =>
+                  show.genres.some(g => GENRE_MAP[g] === genre)
+                ).map(show => show.vote_average),
+                box: { visible: true },
+                meanline: { visible: true },
+                fillcolor: COLOR_SEQUENCE[i],
+                line: { width: 0 },
+                opacity: 0.6,
+                hovertemplate: '%{fullData.name}<br>Rating: %{y:.2f}<br><extra></extra>'
+              }))}
               layout={{
                 ...PLOTLY_THEME,
-                margin: { l: 100, r: 100, t: 40, b: 40 },
-                height: 400
-              }}
-              config={{ responsive: true, displayModeBar: false }}
-              className="w-full"
-            />
-          </ChartCard>
-        </div>
-
-        {/* Section: Performance Insights */}
-        <SectionHeader title="PERFORMANCE INSIGHTS" icon="trending_up" />
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <ChartCard title="RATING TIERS BREAKDOWN (WATERFALL)">
-            <Plot
-              data={[{
-                type: 'waterfall',
-                orientation: 'v',
-                x: ['TOTAL', 'POOR<br>(0-5)', 'AVERAGE<br>(5-7)', 'GOOD<br>(7-9)', 'GREAT<br>(9-10)', 'FINAL'],
-                y: [analytics.totalShows, -1152, -2776, -5482, -1590, 0],
-                text: [analytics.totalShows, 1152, 2776, 5482, 1590, analytics.totalShows],
-                textposition: 'outside',
-                connector: { line: { color: '#1A1A1A', width: 2 } },
-                increasing: { marker: { color: '#165830' } },
-                decreasing: { marker: { color: '#C33D2D' } },
-                totals: { marker: { color: '#2C6189', line: { color: '#1A1A1A', width: 2 } } },
-                hovertemplate: '%{x}<br>Shows: %{text}<br><extra></extra>'
-              }]}
-              layout={{
-                ...PLOTLY_THEME,
-                margin: { l: 60, r: 50, t: 20, b: 100 },
-                height: 400,
-                xaxis: { title: { text: 'RATING TIER', font: { size: 11 } } },
-                yaxis: { title: { text: 'SHOW COUNT', font: { size: 11 } } },
+                margin: { l: 50, r: 20, t: 20, b: 60 },
+                height: 350,
+                xaxis: { ...PLOTLY_THEME.xaxis, tickfont: { size: 9 } },
+                yaxis: { ...PLOTLY_THEME.yaxis, title: { text: 'RATING', font: { size: 10 } } },
                 showlegend: false
               }}
               config={{ responsive: true, displayModeBar: false }}
@@ -896,40 +814,107 @@ function App() {
             />
           </ChartCard>
 
-          <ChartCard title="DECADE PERFORMANCE (POLAR CHART)">
+          <ChartCard title="DECADE-GENRE HEATMAP">
             <Plot
               data={[{
-                type: 'barpolar',
-                r: analytics.decades.map(([, count]) => count),
-                theta: analytics.decades.map(([decade]) => `${decade}s`),
+                type: 'heatmap',
+                z: analytics.topGenres.slice(0, 8).map(([genre]) =>
+                  analytics.decades.map(([decade]) => {
+                    const decadeData = analytics.decadeGenreData[Number(decade)]
+                    return decadeData ? (decadeData[genre] || 0) : 0
+                  })
+                ),
+                x: analytics.decades.map(([decade]) => `${decade}s`),
+                y: analytics.topGenres.slice(0, 8).map(([genre]) => genre.toUpperCase()),
+                colorscale: [[0, COLORS.bgWhite], [0.5, COLORS.yellow], [1, COLORS.accent]],
+                hovertemplate: 'Genre: %{y}<br>Decade: %{x}<br>Shows: %{z}<br><extra></extra>'
+              }]}
+              layout={{
+                ...PLOTLY_THEME,
+                margin: { l: 100, r: 20, t: 20, b: 40 },
+                height: 350,
+                xaxis: { ...PLOTLY_THEME.xaxis, tickfont: { size: 9 } },
+                yaxis: { ...PLOTLY_THEME.yaxis, tickfont: { size: 9 } }
+              }}
+              config={{ responsive: true, displayModeBar: false }}
+              className="w-full"
+            />
+          </ChartCard>
+
+          <ChartCard title="GENRE POPULARITY TRENDS">
+            <Plot
+              data={analytics.topGenres.slice(0, 5).map(([genre], i) => ({
+                type: 'scatter',
+                mode: 'lines',
+                name: genre.toUpperCase(),
+                x: analytics.yearTimeSeries.filter(([year]) => Number(year) >= 2010).map(([year]) => Number(year)),
+                y: analytics.yearTimeSeries.filter(([year]) => Number(year) >= 2010).map(([year]) => {
+                  const yearNum = Number(year)
+                  const genreShows = data.filter(show =>
+                    show.year === yearNum && show.genres.some(g => GENRE_MAP[g] === genre)
+                  )
+                  return genreShows.length
+                }),
+                line: { color: COLOR_SEQUENCE[i], width: 2 },
+                hovertemplate: '%{fullData.name}<br>Year: %{x}<br>Shows: %{y}<br><extra></extra>'
+              }))}
+              layout={{
+                ...PLOTLY_THEME,
+                margin: { l: 50, r: 20, t: 20, b: 40 },
+                height: 350,
+                xaxis: { ...PLOTLY_THEME.xaxis, title: { text: 'YEAR', font: { size: 10 } } },
+                yaxis: { ...PLOTLY_THEME.yaxis, title: { text: 'NUMBER OF SHOWS', font: { size: 10 } } },
+                showlegend: true,
+                legend: { x: 0, y: 1, font: { size: 8 } }
+              }}
+              config={{ responsive: true, displayModeBar: false }}
+              className="w-full"
+            />
+          </ChartCard>
+        </div>
+
+        {/* Section 6: Final Insights - Full Width */}
+        <SectionHeader title="COMPREHENSIVE VIEW" icon="insights" />
+        <div className="grid grid-cols-1 gap-4">
+          <ChartCard title="MULTI-DIMENSIONAL ANALYSIS">
+            <Plot
+              data={[{
+                type: 'scatter3d',
+                mode: 'markers',
+                x: data.slice(0, 1000).map(show => show.vote_average),
+                y: data.slice(0, 1000).map(show => Math.log10(show.popularity + 1)),
+                z: data.slice(0, 1000).map(show => Math.log10(show.vote_count + 1)),
                 marker: {
-                  color: analytics.decades.map((_, i) => i),
-                  colorscale: [[0, '#C33D2D'], [0.5, '#F1C44F'], [1, '#165830']],
-                  line: { color: '#1A1A1A', width: 1 }
+                  size: 2,
+                  color: data.slice(0, 1000).map(show => show.vote_average),
+                  colorscale: [[0, COLORS.accent], [0.5, COLORS.yellow], [1, COLORS.green]],
+                  opacity: 0.8,
+                  colorbar: { title: { text: 'RATING', font: { size: 10 } }, titleside: 'right' }
                 },
-                hovertemplate: '%{theta}<br>Shows: %{r}<br><extra></extra>'
+                hovertemplate: 'Rating: %{x:.1f}<br>Log Popularity: %{y:.2f}<br>Log Votes: %{z:.2f}<br><extra></extra>'
               }]}
               layout={{
                 ...PLOTLY_THEME,
-                margin: { l: 80, r: 80, t: 40, b: 80 },
+                margin: { l: 0, r: 0, t: 0, b: 0 },
                 height: 400,
-                polar: {
-                  radialaxis: { visible: true, gridcolor: '#E8E0C8' },
-                  angularaxis: { direction: 'clockwise' },
-                  bgcolor: '#FBF8ED'
-                },
-                showlegend: false
+                scene: {
+                  xaxis: { title: 'RATING', titlefont: { size: 10 } },
+                  yaxis: { title: 'LOG POPULARITY', titlefont: { size: 10 } },
+                  zaxis: { title: 'LOG VOTE COUNT', titlefont: { size: 10 } },
+                  camera: { eye: { x: 1.5, y: 1.5, z: 1.5 } }
+                }
               }}
               config={{ responsive: true, displayModeBar: false }}
               className="w-full"
             />
           </ChartCard>
         </div>
-      </div>
+      </main>
     </div>
   )
 }
 
+// Component definitions
 interface KPICardProps {
   title: string
   value: string
@@ -939,26 +924,26 @@ interface KPICardProps {
 
 function KPICard({ title, value, icon, color }: KPICardProps) {
   const colorClasses = {
-    accent: 'border-accent bg-bg-white',
-    yellow: 'border-yellow bg-bg-white',
-    blue: 'border-blue bg-bg-white',
-    green: 'border-green bg-bg-white',
+    accent: 'border-accent bg-accent/5',
+    yellow: 'border-yellow bg-yellow/5',
+    blue: 'border-blue bg-blue/5',
+    green: 'border-green bg-green/5'
   }
 
   const iconColorClasses = {
     accent: 'text-accent',
     yellow: 'text-yellow',
     blue: 'text-blue',
-    green: 'text-green',
+    green: 'text-green'
   }
 
   return (
-    <div className={`rounded-none p-6 border-4 ${colorClasses[color]} hover:shadow-lg transition-all duration-200`}>
+    <div className={`rounded-lg p-6 border-2 ${colorClasses[color]} hover:shadow-md transition-all duration-200`}>
       <div className="flex items-center justify-between mb-3">
-        <span className={`material-icons ${iconColorClasses[color]}`} style={{fontSize: '40px'}}>{icon}</span>
+        <span className={`material-icons ${iconColorClasses[color]}`} style={{fontSize: '32px'}}>{icon}</span>
       </div>
       <div className="text-text-light text-xs mb-2 uppercase tracking-wider font-semibold">{title}</div>
-      <div className="text-3xl font-bold text-text-primary">{value}</div>
+      <div className="text-2xl font-bold text-text-primary">{value}</div>
     </div>
   )
 }
@@ -970,8 +955,8 @@ interface ChartCardProps {
 
 function ChartCard({ title, children }: ChartCardProps) {
   return (
-    <div className="bg-bg-white rounded-none p-6 border-4 border-border">
-      <h2 className="text-sm font-bold text-text-primary mb-4 uppercase tracking-wider">{title}</h2>
+    <div className="bg-bg-white rounded-lg p-4 border-2 border-border hover:shadow-md transition-all duration-200">
+      <h2 className="text-xs font-bold text-text-primary mb-3 uppercase tracking-wider">{title}</h2>
       {children}
     </div>
   )
@@ -985,8 +970,8 @@ interface SectionHeaderProps {
 function SectionHeader({ title, icon }: SectionHeaderProps) {
   return (
     <div className="flex items-center gap-3 mb-4">
-      <span className="material-icons text-accent" style={{fontSize: '32px'}}>{icon}</span>
-      <h2 className="text-2xl font-bold text-text-primary uppercase tracking-wide">{title}</h2>
+      <span className="material-icons text-accent" style={{fontSize: '28px'}}>{icon}</span>
+      <h2 className="text-xl font-bold text-text-primary uppercase tracking-wide">{title}</h2>
     </div>
   )
 }
